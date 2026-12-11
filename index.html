@@ -1186,17 +1186,51 @@
         if (valid.length > 0) detectedPrice = String(valid[0]);
       }
 
+      function cleanCandidateName(line) {
+        return line
+          .replace(/^[\s\-–—_.,:;'"!@#$%^&*()+=~`|\\/<>\[\]{}]+/, "")
+          .replace(/[\s\-–—_.,:;'"!@#$%^&*()+=~`|\\/<>\[\]{}]+$/, "")
+          .replace(/\s{2,}/g, " ");
+      }
+
+      function isCleanProductLine(candidate) {
+        const compact = candidate.replace(/\s+/g, "");
+        if (compact.length < 2 || compact.length > 36) return false;
+        if (/^[\d\s.,$＄NT元/:：-]+$/i.test(compact)) return false;
+        if (detectedStore && detectedStore.includes(compact)) return false;
+
+        const cjkCount = (compact.match(/[\u4e00-\u9fff]/g) || []).length;
+        const alphaNumCount = (compact.match(/[a-zA-Z0-9]/g) || []).length;
+        const symbolCount = Math.max(0, compact.length - cjkCount - alphaNumCount);
+
+        // 符號比例超過 20% 視為辨識亂碼
+        if (symbolCount / compact.length > 0.2) return false;
+
+        if (cjkCount >= 2) return true;
+
+        // 純英文／數字組合需有至少一個 4 字母以上單字，且不能大多是 1-2 字碎片
+        if (cjkCount === 0 && /[a-zA-Z]{4,}/.test(candidate)) {
+          const tokens = candidate.split(/\s+/).filter(Boolean);
+          const shortTokens = tokens.filter((t) => t.length <= 2).length;
+          if (shortTokens / tokens.length <= 0.5) return true;
+        }
+        return false;
+      }
+
       let detectedName = "";
+      let fallbackEnglishName = "";
       for (const line of lines) {
-        const compact = line.replace(/\s+/g, "");
-        if (compact.length < 2 || compact.length > 36) continue;
-        if (/^[\d\s.,$＄NT元/:：-]+$/i.test(compact)) continue;
-        if (detectedStore && detectedStore.includes(compact)) continue;
-        if (/[\u4e00-\u9fff]/.test(compact) || /[a-zA-Z]{3,}/.test(compact)) {
-          detectedName = line.replace(/\s{2,}/g, " ");
+        const candidate = cleanCandidateName(line);
+        if (!isCleanProductLine(candidate)) continue;
+        const cjkCount = (candidate.match(/[\u4e00-\u9fff]/g) || []).length;
+        if (cjkCount >= 2) {
+          detectedName = candidate;
           break;
+        } else if (!fallbackEnglishName) {
+          fallbackEnglishName = candidate;
         }
       }
+      if (!detectedName) detectedName = fallbackEnglishName;
 
       return { name: detectedName, price: detectedPrice, store: detectedStore };
     }
