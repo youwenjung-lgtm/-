@@ -607,13 +607,18 @@
       <form id="itemForm" class="stack">
         <div>
           <label class="field-label">商品照片（選填）</label>
-          <input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden" />
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+          <input type="file" id="photoInput" accept="image/*" class="hidden" />
 
           <div id="photoDropArea" class="drop-area">
             <div id="photoEmptyState" class="drop-empty">
               <div class="cam-emoji">📸</div>
-              <p class="drop-title">點擊拍照或從相簿選擇照片</p>
-              <p class="drop-sub">系統會自動壓縮圖片，節省本地儲存空間</p>
+              <p class="drop-title">選擇拍照或從相簿匯入照片</p>
+              <p class="drop-sub" style="margin-bottom:10px;">系統會自動壓縮圖片，節省本地儲存空間</p>
+              <div class="btn-row-center">
+                <button type="button" id="openCameraBtn" class="btn btn-sm btn-green-soft">📸 立即拍照</button>
+                <button type="button" id="openGalleryBtn" class="btn btn-sm btn-gray">🖼️ 從相簿選擇</button>
+              </div>
             </div>
 
             <div id="photoPreviewWrap" class="hidden">
@@ -1121,6 +1126,7 @@
       }, 2400);
     }
 
+    const cameraInput = document.getElementById("cameraInput");
     const photoInput = document.getElementById("photoInput");
     const photoDropArea = document.getElementById("photoDropArea");
     const photoEmptyState = document.getElementById("photoEmptyState");
@@ -1273,6 +1279,7 @@
     function resetPhotoUI() {
       currentPhotoDataUrl = "";
       currentOcrImageUrl = "";
+      cameraInput.value = "";
       photoInput.value = "";
       photoPreview.src = "";
       photoPreviewWrap.classList.add("hidden");
@@ -1283,8 +1290,18 @@
       toggleOcrRawBtn.classList.add("hidden");
     }
 
+    document.getElementById("openCameraBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      cameraInput.click();
+    });
+
+    document.getElementById("openGalleryBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      photoInput.click();
+    });
+
     photoDropArea.addEventListener("click", (e) => {
-      if (e.target.id === "clearPhotoBtn" || e.target.id === "rescanBtn") return;
+      if (e.target.closest("button")) return;
       photoInput.click();
     });
 
@@ -1308,8 +1325,7 @@
       toggleOcrRawBtn.textContent = hidden ? "查看辨識原文" : "收合辨識原文";
     });
 
-    photoInput.addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
+    async function handleSelectedPhoto(file) {
       if (!file) return;
       try {
         currentPhotoDataUrl = await compressImage(file, 480, 0.72);
@@ -1321,7 +1337,10 @@
       } catch (err) {
         showToast("圖片讀取失敗，請換一張試試");
       }
-    });
+    }
+
+    cameraInput.addEventListener("change", (e) => handleSelectedPhoto(e.target.files && e.target.files[0]));
+    photoInput.addEventListener("change", (e) => handleSelectedPhoto(e.target.files && e.target.files[0]));
 
     document.getElementById("itemForm").addEventListener("submit", (e) => {
       e.preventDefault();
