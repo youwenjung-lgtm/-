@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="拍拍比價本" />
+  <meta name="theme-color" content="#059669" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <title>拍拍比價本 v3 — 拍照辨識與歷史比價分析</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding-bottom: 56px;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .hidden { display: none !important; }
+
+    /* 頂部導覽列 */
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .header-inner {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: #059669;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.25;
+    }
+    .brand p {
+      margin: 0;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .badge-count {
+      font-size: 12px;
+      font-weight: 600;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+      padding: 5px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .btn-pill {
+      font-size: 12px;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-pill:hover { background: #e2e8f0; }
+
+    /* 主容器 */
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 20px 16px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .section-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .hint-text {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    /* 表單與輸入框 */
+    form.stack { display: flex; flex-direction: column; gap: 14px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 560px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+    label.field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+    .req { color: #e11d48; }
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      font-size: 14px;
+      color: #0f172a;
+      background: #ffffff;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s, background-color 0.2s;
+    }
+    input[type="text"]:focus, input[type="number"]:focus {
+      border-color: #059669;
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
+    }
+    .auto-filled {
+      border-color: #10b981 !important;
+      background-color: #ecfdf5 !important;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2) !important;
+    }
+
+    /* 拍照上傳區 */
+    .drop-area {
+      border: 2px dashed #cbd5e1;
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    .drop-area:hover {
+      border-color: #10b981;
+      background: #ecfdf555;
+    }
+    .drop-empty { padding: 10px 0; }
+    .drop-empty .cam-emoji { font-size: 30px; margin-bottom: 4px; }
+    .drop-empty p { margin: 2px 0; }
+    .drop-title { font-size: 14px; font-weight: 600; color: #334155; }
+    .drop-sub { font-size: 12px; color: #94a3b8; }
+    .preview-img {
+      max-height: 200px;
+      max-width: 100%;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto 10px;
+    }
+    .btn-row-center {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* OCR 狀態框 */
+    .ocr-box {
+      margin-top: 10px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ocr-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ocr-status { font-weight: 600; color: #334155; }
+    .ocr-toggle {
+      background: none;
+      border: none;
+      color: #047857;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: #059669;
+      border-radius: 999px;
+      transition: width 0.2s;
+    }
+    .ocr-raw {
+      margin: 0;
+      white-space: pre-wrap;
+      font-size: 11px;
+      color: #475569;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 8px;
+      max-height: 110px;
+      overflow-y: auto;
+    }
+
+    /* 按鈕樣式 */
+    .btn {
+      border: none;
+      border-radius: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.99); }
+    .btn-primary {
+      width: 100%;
+      padding: 12px 16px;
+      background: #059669;
+      color: #ffffff;
+      font-size: 14px;
+    }
+    .btn-primary:hover { background: #047857; }
+    .btn-sm {
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .btn-gray { background: #f1f5f9; color: #334155; }
+    .btn-gray:hover { background: #e2e8f0; }
+    .btn-green-soft { background: #ecfdf5; color: #047857; }
+    .btn-green-soft:hover { background: #d1fae5; }
+    .btn-red-soft { background: #fff1f2; color: #e11d48; }
+    .btn-red-soft:hover { background: #ffe4e6; }
+    .btn-danger { background: #e11d48; color: #ffffff; }
+    .btn-danger:hover { background: #be123c; }
+    .btn-outline {
+      width: 100%;
+      padding: 10px 14px;
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+    }
+    .btn-outline:hover { background: #f8fafc; }
+
+    /* 比價分析總覽 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .stat-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 12px 8px;
+      text-align: center;
+    }
+    .stat-label { margin: 0; font-size: 11px; color: #64748b; }
+    .stat-val { margin: 4px 0 0; font-size: 17px; font-weight: 800; color: #0f172a; }
+    .stat-val.green { color: #059669; }
+    .stat-val.amber { color: #d97706; }
+
+    /* 視圖切換與搜尋列 */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .tabs {
+      display: inline-flex;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 12px;
+      gap: 4px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 200px;
+      max-width: 280px;
+    }
+    @media (max-width: 560px) {
+      .search-wrap { max-width: 100%; width: 100%; flex-basis: 100%; }
+    }
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      color: #94a3b8;
+      pointer-events: none;
+    }
+    #searchInput { padding-left: 32px; }
+
+    /* 商品卡片列表 */
+    .list-stack { display: flex; flex-direction: column; gap: 12px; }
+    .item-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 15px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .item-top {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .thumb-img {
+      width: 68px;
+      height: 68px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      flex-shrink: 0;
+    }
+    .thumb-placeholder {
+      width: 68px;
+      height: 68px;
+      border-radius: 12px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      flex-shrink: 0;
+    }
+    .item-body { flex: 1; min-width: 0; }
+    .item-title-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .item-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      word-break: break-word;
+    }
+    .price-text {
+      font-size: 16px;
+      font-weight: 800;
+      color: #059669;
+      white-space: nowrap;
+    }
+    .count-pill {
+      font-size: 11px;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badges-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 7px;
+    }
+    .badge-best { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .badge-diff { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .badge-store { background: #f1f5f9; color: #334155; }
+    .meta-time { font-size: 12px; color: #94a3b8; }
+    .note-text { margin: 6px 0 0; font-size: 12px; color: #64748b; }
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    /* 歷史明細列 */
+    .history-wrap { border-top: 1px solid #f1f5f9; padding-top: 4px; }
+    .history-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0;
+      border-top: 1px solid #f1f5f9;
+      font-size: 12px;
+    }
+    .history-row:first-child { border-top: none; }
+    .history-info { flex: 1; min-width: 0; }
+    .history-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .min-tag {
+      font-size: 10px;
+      font-weight: 700;
+      background: #059669;
+      color: #ffffff;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    .empty-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 32px 16px;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 14px;
+    }
+
+    /* 彈出視窗 Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.52);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      background: #ffffff;
+      border-radius: 18px;
+      width: 100%;
+      max-width: 420px;
+      padding: 20px;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-head h3 { margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; }
+    .close-x {
+      background: none;
+      border: none;
+      font-size: 22px;
+      line-height: 1;
+      color: #94a3b8;
+      cursor: pointer;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      padding-top: 4px;
+    }
+    .modal-actions .btn { flex: 1; padding: 10px 12px; font-size: 14px; }
+    .info-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 12px;
+      color: #475569;
+    }
+    .info-box p { margin: 0; }
+    .info-box p + p { margin-top: 4px; }
+    .divider { border-top: 1px solid #e2e8f0; padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .radio-row { display: flex; gap: 14px; font-size: 12px; color: #475569; }
+    .radio-row label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+
+    /* Toast 提示 */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 13px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2);
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">📷</div>
+        <div>
+          <h1>拍拍比價本</h1>
+          <p>v3 歷史歸類比價・本地端儲存</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div id="storageBadge" class="badge-count">已儲存 0 筆</div>
+        <button type="button" id="openInstallModalBtn" class="btn-pill">📲 安裝</button>
+        <button type="button" id="openStorageModalBtn" class="btn-pill">💾 備份</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 新增商品表單 -->
+    <section class="card">
+      <div class="section-head">
+        <h2>新增商品紀錄</h2>
+        <span class="hint-text">資料僅存於你的裝置</span>
+      </div>
+
+      <form id="itemForm" class="stack">
+        <div>
+          <label class="field-label">商品照片（選填）</label>
+          <input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden" />
+
+          <div id="photoDropArea" class="drop-area">
+            <div id="photoEmptyState" class="drop-empty">
+              <div class="cam-emoji">📸</div>
+              <p class="drop-title">點擊拍照或從相簿選擇照片</p>
+              <p class="drop-sub">系統會自動壓縮圖片，節省本地儲存空間</p>
+            </div>
+
+            <div id="photoPreviewWrap" class="hidden">
+              <img id="photoPreview" src="" alt="商品預覽圖" class="preview-img" />
+              <div class="btn-row-center">
+                <button type="button" id="retakeBtn" class="btn btn-sm btn-gray">更換照片</button>
+                <button type="button" id="rescanBtn" class="btn btn-sm btn-green-soft">重新辨識文字</button>
+                <button type="button" id="clearPhotoBtn" class="btn btn-sm btn-red-soft">移除照片</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="ocrStatusBox" class="ocr-box hidden">
+            <div class="ocr-head">
+              <span id="ocrStatusText" class="ocr-status">準備辨識照片文字...</span>
+              <button type="button" id="toggleOcrRawBtn" class="ocr-toggle hidden">查看辨識原文</button>
+            </div>
+            <div id="ocrProgressBarWrap" class="progress-track hidden">
+              <div id="ocrProgressBar" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <pre id="ocrRawText" class="ocr-raw hidden"></pre>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div>
+            <label for="nameInput" class="field-label">商品名稱 <span class="req">*</span></label>
+            <input id="nameInput" type="text" list="productNameSuggestions" required placeholder="例如：林鳳營鮮乳 936ml" />
+            <datalist id="productNameSuggestions"></datalist>
+          </div>
+          <div>
+            <label for="priceInput" class="field-label">價格 (NT$) <span class="req">*</span></label>
+            <input id="priceInput" type="number" min="0" step="1" required placeholder="例如：89" />
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div>
+            <label for="storeInput" class="field-label">購買店家 / 通路</label>
+            <input id="storeInput" type="text" placeholder="例如：全聯、家樂福、7-11" />
+          </div>
+          <div>
+            <label for="noteInput" class="field-label">備註（規格 / 優惠）</label>
+            <input id="noteInput" type="text" placeholder="例如：第二件六折、特價到週日" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">儲存商品紀錄</button>
+      </form>
+    </section>
+
+    <!-- 比價分析與歷史紀錄 -->
+    <section class="stack" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <p class="stat-label">追蹤商品數</p>
+          <p id="statProductCount" class="stat-val">0</p>
+        </div>
+        <div class="stat-card">
+          <p class="stat-label">可比價商品</p>
+          <p id="statComparableCount" class="stat-val green">0</p>
+        </div>
+        <div class="stat-card">
+          <p class="stat-label">最高可省價差</p>
+          <p id="statMaxSavings" class="stat-val amber">NT$ 0</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="tabs">
+          <button type="button" id="viewGroupedBtn" class="tab-btn active">📊 比價分組</button>
+          <button type="button" id="viewTimelineBtn" class="tab-btn">🕒 全部時間軸</button>
+        </div>
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input id="searchInput" type="text" placeholder="搜尋商品名稱或店家..." />
+        </div>
+      </div>
+
+      <div id="itemList" class="list-stack"></div>
+    </section>
+  </main>
+
+  <!-- 編輯商品 Modal -->
+  <div id="editModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>編輯商品資訊</h3>
+        <button type="button" id="closeEditBtn" class="close-x">&times;</button>
+      </div>
+      <form id="editForm" class="stack">
+        <input type="hidden" id="editId" />
+        <div>
+          <label for="editName" class="field-label">商品名稱</label>
+          <input id="editName" type="text" required />
+        </div>
+        <div>
+          <label for="editPrice" class="field-label">價格 (NT$)</label>
+          <input id="editPrice" type="number" min="0" step="1" required />
+        </div>
+        <div>
+          <label for="editStore" class="field-label">店家 / 通路</label>
+          <input id="editStore" type="text" />
+        </div>
+        <div>
+          <label for="editNote" class="field-label">備註</label>
+          <input id="editNote" type="text" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancelEditBtn" class="btn btn-gray">取消</button>
+          <button type="submit" class="btn btn-primary" style="width:auto;">儲存修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 刪除確認 Modal -->
+  <div id="deleteModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:360px;">
+      <div class="modal-head">
+        <h3>確定要刪除這筆資料嗎？</h3>
+      </div>
+      <p id="deleteDesc" style="margin:0; font-size:13px; color:#475569;">刪除後將從本地端移除，無法復原。</p>
+      <div class="modal-actions">
+        <button type="button" id="cancelDeleteBtn" class="btn btn-gray">保留</button>
+        <button type="button" id="confirmDeleteBtn" class="btn btn-danger">確定刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 備份與還原 Modal -->
+  <div id="storageModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>本機備份與還原</h3>
+        <button type="button" id="closeStorageModalBtn" class="close-x">&times;</button>
+      </div>
+
+      <div class="info-box">
+        <p style="font-weight:700; color:#1e293b;">✨ 平常不用做任何設定</p>
+        <p>所有拍照與比價紀錄都會自動存在這個裝置的本機空間裡。需要備份或換手機時，再按下方一鍵匯出存進與程式相同的資料夾即可。</p>
+      </div>
+
+      <button type="button" id="exportJsonBtn" class="btn btn-primary">
+        一鍵匯出備份檔 (price_snap_data.json)
+      </button>
+
+      <div class="divider">
+        <span style="font-size:12px; font-weight:700; color:#334155;">從備份檔還原</span>
+        <div class="radio-row">
+          <label><input type="radio" name="importMode" value="merge" checked /> 合併到現有資料</label>
+          <label><input type="radio" name="importMode" value="replace" /> 覆蓋現有資料</label>
+        </div>
+        <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
+        <button type="button" id="importJsonBtn" class="btn btn-outline">選擇 .json 備份檔匯入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 安裝成 iPhone / 手機 App 教學視窗 -->
+  <div id="installModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>安裝到手機桌面 (PWA)</h3>
+        <button type="button" id="closeInstallModalBtn" class="close-x">&times;</button>
+      </div>
+      <div class="info-box">
+        <p style="font-weight:700; color:#1e293b;">📱 iPhone 安裝步驟（Safari）</p>
+        <p>1. 先把壓縮檔裡的檔案免費放到 <strong>Netlify Drop</strong> 或 <strong>GitHub Pages</strong> 取得 <code style="background:#e2e8f0;padding:1px 4px;border-radius:4px;">https://</code> 網址。</p>
+        <p>2. 用 iPhone <strong>Safari</strong> 打開該網址。</p>
+        <p>3. 點底部工具列的 <strong>「分享」</strong> → <strong>「加入主畫面」</strong>，就會變成全螢幕桌面 App！</p>
+      </div>
+      <div class="info-box">
+        <p style="font-weight:700; color:#1e293b;">🤖 Android 安裝步驟（Chrome）</p>
+        <p>用 Chrome 打開網址後，點右上角選單 <strong>「加到主畫面 / 安裝應用程式」</strong> 即可。</p>
+      </div>
+      <button type="button" id="confirmInstallModalBtn" class="btn btn-primary">知道了</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const STORAGE_KEY = "price_snap_items_v1";
+    const INIT_KEY = "price_snap_initialized_v1";
+
+    let items = [];
+    let currentPhotoDataUrl = "";
+    let currentOcrImageUrl = "";
+    let pendingDeleteId = null;
+    let currentViewMode = "grouped";
+    const expandedGroups = new Set();
+
+    function loadItems() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const initialized = localStorage.getItem(INIT_KEY);
+        if (raw) {
+          items = JSON.parse(raw);
+        } else if (!initialized) {
+          items = [
+            {
+              id: "sample-1",
+              name: "義美全脂鮮乳 1000ml",
+              price: 89,
+              store: "全聯福利中心",
+              note: "週末特價",
+              photo: "",
+              createdAt: new Date().toISOString()
+            },
+            {
+              id: "sample-2",
+              name: "統一純喫茶無糖綠茶 650ml",
+              price: 25,
+              store: "7-ELEVEN",
+              note: "原價",
+              photo: "",
+              createdAt: new Date(Date.now() - 3600 * 1000 * 5).toISOString()
+            }
+          ];
+          saveItems();
+          localStorage.setItem(INIT_KEY, "1");
+        }
+      } catch (err) {
+        items = [];
+        showToast("無法讀取本地儲存空間，將暫存於目前頁面");
+      }
+    }
+
+    function saveItems() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+        return true;
+      } catch (err) {
+        showToast("本地儲存空間已滿，請刪除部分含照片的舊資料");
+        return false;
+      }
+    }
+
+    function compressImage(file, maxWidth = 480, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function formatDate(iso) {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return "";
+      const m = d.getMonth() + 1;
+      const day = d.getDate();
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      return `${m}/${day} ${hh}:${mm}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function normalizeProductKey(name) {
+      return String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function buildProductGroups(sourceItems) {
+      const map = new Map();
+      for (const item of sourceItems) {
+        const key = normalizeProductKey(item.name);
+        if (!key) continue;
+        if (!map.has(key)) {
+          map.set(key, { key, displayName: item.name.trim(), records: [] });
+        }
+        map.get(key).records.push(item);
+      }
+
+      const groups = [];
+      for (const g of map.values()) {
+        g.records.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        const prices = g.records.map((r) => Number(r.price)).filter((p) => !isNaN(p));
+        const minPrice = Math.min(...prices);
+        const maxPrice = Math.max(...prices);
+        const avgPrice = Math.round(prices.reduce((acc, v) => acc + v, 0) / prices.length);
+        const cheapestRecord = g.records.find((r) => Number(r.price) === minPrice);
+        const cheapestStores = [...new Set(
+          g.records.filter((r) => Number(r.price) === minPrice && r.store).map((r) => r.store)
+        )];
+        const thumb = (g.records.find((r) => r.photo) || {}).photo || "";
+
+        groups.push({
+          ...g,
+          minPrice,
+          maxPrice,
+          avgPrice,
+          diff: maxPrice - minPrice,
+          cheapestRecord,
+          cheapestStores,
+          thumb
+        });
+      }
+      return groups;
+    }
+
+    function updateProductSuggestions() {
+      const datalist = document.getElementById("productNameSuggestions");
+      if (!datalist) return;
+      const seen = new Set();
+      const options = [];
+      for (const item of items) {
+        const key = normalizeProductKey(item.name);
+        if (key && !seen.has(key)) {
+          seen.add(key);
+          options.push(`<option value="${escapeHtml(item.name.trim())}"></option>`);
+        }
+      }
+      datalist.innerHTML = options.join("");
+    }
+
+    function renderList() {
+      const listEl = document.getElementById("itemList");
+      const badgeEl = document.getElementById("storageBadge");
+      const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
+
+      badgeEl.textContent = `已儲存 ${items.length} 筆`;
+      updateProductSuggestions();
+
+      const allGroups = buildProductGroups(items);
+      const comparableGroups = allGroups.filter((g) => g.records.length >= 2);
+      const maxSavings = comparableGroups.reduce((m, g) => Math.max(m, g.diff), 0);
+      document.getElementById("statProductCount").textContent = String(allGroups.length);
+      document.getElementById("statComparableCount").textContent = String(comparableGroups.length);
+      document.getElementById("statMaxSavings").textContent = `NT$ ${maxSavings.toLocaleString()}`;
+
+      const filtered = items.filter((item) => {
+        if (!keyword) return true;
+        return (
+          item.name.toLowerCase().includes(keyword) ||
+          (item.store && item.store.toLowerCase().includes(keyword)) ||
+          (item.note && item.note.toLowerCase().includes(keyword))
+        );
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-box">
+            ${items.length === 0 ? "目前還沒有紀錄，拍張商品照片開始吧！" : "找不到符合搜尋條件的商品。"}
+          </div>
+        `;
+        return;
+      }
+
+      if (currentViewMode === "timeline") {
+        listEl.innerHTML = filtered
+          .map((item) => {
+            const thumbHtml = item.photo
+              ? `<img src="${item.photo}" alt="${escapeHtml(item.name)}" class="thumb-img" />`
+              : `<div class="thumb-placeholder">🛍️</div>`;
+
+            const storeBadge = item.store
+              ? `<span class="badge badge-store">${escapeHtml(item.store)}</span>`
+              : "";
+
+            const noteLine = item.note
+              ? `<p class="note-text">${escapeHtml(item.note)}</p>`
+              : "";
+
+            return `
+              <article class="item-card">
+                <div class="item-top">
+                  ${thumbHtml}
+                  <div class="item-body">
+                    <div class="item-title-row">
+                      <h3 class="item-title">${escapeHtml(item.name)}</h3>
+                      <span class="price-text">NT$ ${Number(item.price).toLocaleString()}</span>
+                    </div>
+                    <div class="badges-row">
+                      ${storeBadge}
+                      <span class="meta-time">${formatDate(item.createdAt)}</span>
+                    </div>
+                    ${noteLine}
+                    <div class="actions-row">
+                      <button type="button" data-action="edit" data-id="${escapeHtml(item.id)}" class="btn btn-sm btn-gray">編輯</button>
+                      <button type="button" data-action="delete" data-id="${escapeHtml(item.id)}" class="btn btn-sm btn-red-soft">刪除</button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+        return;
+      }
+
+      const groups = buildProductGroups(filtered);
+      listEl.innerHTML = groups
+        .map((g) => {
+          const isExpanded = expandedGroups.has(g.key) || g.records.length === 1;
+          const thumbHtml = g.thumb
+            ? `<img src="${g.thumb}" alt="${escapeHtml(g.displayName)}" class="thumb-img" />`
+            : `<div class="thumb-placeholder">🛍️</div>`;
+
+          const bestStoreText = g.cheapestStores.length > 0
+            ? escapeHtml(g.cheapestStores.join(" / "))
+            : "最低紀錄";
+
+          const analysisBadges = g.records.length >= 2
+            ? `
+              <div class="badges-row">
+                <span class="badge badge-best">🏆 最便宜：${bestStoreText} NT$ ${g.minPrice.toLocaleString()}</span>
+                ${g.diff > 0
+                  ? `<span class="badge badge-diff">價差 NT$ ${g.diff.toLocaleString()}（均價 ${g.avgPrice.toLocaleString()}）</span>`
+                  : `<span class="badge badge-store">各筆價格相同</span>`
+                }
+              </div>
+            `
+            : `
+              <div class="badges-row">
+                ${g.cheapestRecord && g.cheapestRecord.store
+                  ? `<span class="badge badge-store">${escapeHtml(g.cheapestRecord.store)}</span>`
+                  : ""
+                }
+                <span class="meta-time">再拍一次即可自動比價</span>
+              </div>
+            `;
+
+          const historyRows = g.records
+            .map((r) => {
+              const isMin = g.records.length >= 2 && Number(r.price) === g.minPrice;
+              return `
+                <div class="history-row">
+                  <div class="history-info">
+                    <div class="history-line">
+                      <span style="font-weight:700; color:${isMin ? "#047857" : "#1e293b"};">
+                        NT$ ${Number(r.price).toLocaleString()}
+                      </span>
+                      ${isMin ? `<span class="min-tag">最低</span>` : ""}
+                      <span style="color:#475569;">${escapeHtml(r.store || "未填店家")}</span>
+                      <span class="meta-time">${formatDate(r.createdAt)}</span>
+                    </div>
+                    ${r.note ? `<p class="note-text" style="margin-top:2px;">${escapeHtml(r.note)}</p>` : ""}
+                  </div>
+                  <div style="display:flex; gap:6px; flex-shrink:0;">
+                    <button type="button" data-action="edit" data-id="${escapeHtml(r.id)}" class="btn btn-sm btn-gray">編輯</button>
+                    <button type="button" data-action="delete" data-id="${escapeHtml(r.id)}" class="btn btn-sm btn-red-soft">刪除</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+
+          return `
+            <article class="item-card">
+              <div class="item-top">
+                ${thumbHtml}
+                <div class="item-body">
+                  <div class="item-title-row">
+                    <h3 class="item-title">${escapeHtml(g.displayName)}</h3>
+                    <span class="count-pill">${g.records.length} 筆紀錄</span>
+                  </div>
+                  ${analysisBadges}
+                  <div class="actions-row">
+                    <button type="button" data-action="quickAdd" data-name="${escapeHtml(g.displayName)}" class="btn btn-sm btn-green-soft">+ 再記一筆比價</button>
+                    ${g.records.length > 1
+                      ? `<button type="button" data-action="toggleGroup" data-key="${escapeHtml(g.key)}" class="btn btn-sm btn-gray">
+                          ${isExpanded ? "收合歷史明細 ▲" : "查看歷史明細 ▼"}
+                        </button>`
+                      : ""
+                    }
+                  </div>
+                </div>
+              </div>
+              ${isExpanded ? `<div class="history-wrap">${historyRows}</div>` : ""}
+            </article>
+          `;
+        })
+        .join("");
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add("hidden");
+      }, 2400);
+    }
+
+    const photoInput = document.getElementById("photoInput");
+    const photoDropArea = document.getElementById("photoDropArea");
+    const photoEmptyState = document.getElementById("photoEmptyState");
+    const photoPreviewWrap = document.getElementById("photoPreviewWrap");
+    const photoPreview = document.getElementById("photoPreview");
+    const ocrStatusBox = document.getElementById("ocrStatusBox");
+    const ocrStatusText = document.getElementById("ocrStatusText");
+    const ocrProgressBarWrap = document.getElementById("ocrProgressBarWrap");
+    const ocrProgressBar = document.getElementById("ocrProgressBar");
+    const toggleOcrRawBtn = document.getElementById("toggleOcrRawBtn");
+    const ocrRawText = document.getElementById("ocrRawText");
+
+    function parseOcrText(rawText) {
+      const cleaned = String(rawText || "").replace(/\r/g, "");
+      const lines = cleaned.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+
+      const storeRules = [
+        { keywords: ["全聯", "福利中心"], label: "全聯福利中心" },
+        { keywords: ["家樂福", "carrefour"], label: "家樂福" },
+        { keywords: ["7-11", "7-eleven", "統一超商"], label: "7-ELEVEN" },
+        { keywords: ["全家", "familymart"], label: "全家便利商店" },
+        { keywords: ["萊爾富", "hi-life"], label: "萊爾富" },
+        { keywords: ["okmart", "ok超商"], label: "OK超商" },
+        { keywords: ["好市多", "costco"], label: "好市多 Costco" },
+        { keywords: ["大潤發", "rt-mart"], label: "大潤發" },
+        { keywords: ["愛買", "a.mart"], label: "愛買" },
+        { keywords: ["寶雅", "poya"], label: "寶雅" },
+        { keywords: ["屈臣氏", "watsons"], label: "屈臣氏" },
+        { keywords: ["康是美", "cosmed"], label: "康是美" },
+        { keywords: ["美廉社"], label: "美廉社" }
+      ];
+      let detectedStore = "";
+      const lowerAll = cleaned.toLowerCase();
+      for (const rule of storeRules) {
+        if (rule.keywords.some((kw) => lowerAll.includes(kw))) {
+          detectedStore = rule.label;
+          break;
+        }
+      }
+
+      let detectedPrice = "";
+      const pricePatterns = [
+        /(?:NT\$|NTD|\$|＄)\s*(\d{1,6}(?:,\d{3})*)/i,
+        /(?:特價|促銷價|會員價|售價|優惠價|價格)\s*[:：]?\s*(\d{1,6}(?:,\d{3})*)/,
+        /(\d{1,6}(?:,\d{3})*)\s*元/
+      ];
+      for (const pat of pricePatterns) {
+        const m = cleaned.match(pat);
+        if (m && m[1]) {
+          detectedPrice = m[1].replace(/,/g, "");
+          break;
+        }
+      }
+      if (!detectedPrice) {
+        const fallbackNums = cleaned.match(/\b(\d{2,5})\b/g) || [];
+        const valid = fallbackNums.map(Number).filter((n) => n >= 10 && n <= 99999 && !(n >= 2020 && n <= 2035));
+        if (valid.length > 0) detectedPrice = String(valid[0]);
+      }
+
+      let detectedName = "";
+      for (const line of lines) {
+        const compact = line.replace(/\s+/g, "");
+        if (compact.length < 2 || compact.length > 36) continue;
+        if (/^[\d\s.,$＄NT元/:：-]+$/i.test(compact)) continue;
+        if (detectedStore && detectedStore.includes(compact)) continue;
+        if (/[\u4e00-\u9fff]/.test(compact) || /[a-zA-Z]{3,}/.test(compact)) {
+          detectedName = line.replace(/\s{2,}/g, " ");
+          break;
+        }
+      }
+
+      return { name: detectedName, price: detectedPrice, store: detectedStore };
+    }
+
+    function flashAutoFill(el) {
+      el.classList.add("auto-filled");
+      setTimeout(() => el.classList.remove("auto-filled"), 1800);
+    }
+
+    async function runOcrOnCurrentPhoto() {
+      if (!currentOcrImageUrl) return;
+      if (typeof Tesseract === "undefined") {
+        ocrStatusBox.classList.remove("hidden");
+        ocrStatusText.textContent = "目前無法載入文字辨識模組，請直接手動輸入商品資訊。";
+        return;
+      }
+
+      ocrStatusBox.classList.remove("hidden");
+      ocrProgressBarWrap.classList.remove("hidden");
+      ocrProgressBar.style.width = "8%";
+      toggleOcrRawBtn.classList.add("hidden");
+      ocrRawText.classList.add("hidden");
+      ocrStatusText.textContent = "⏳ 正在辨識照片文字（首次使用需載入繁中字庫）...";
+
+      try {
+        const result = await Tesseract.recognize(currentOcrImageUrl, "chi_tra+eng", {
+          logger: (m) => {
+            if (m.status === "recognizing text" && typeof m.progress === "number") {
+              const pct = Math.max(10, Math.round(m.progress * 100));
+              ocrProgressBar.style.width = pct + "%";
+              ocrStatusText.textContent = `⏳ 正在辨識文字中... ${pct}%`;
+            }
+          }
+        });
+
+        const rawText = (result && result.data && result.data.text) ? result.data.text.trim() : "";
+        ocrProgressBarWrap.classList.add("hidden");
+
+        if (!rawText) {
+          ocrStatusText.textContent = "未偵測到明顯文字，請直接手動輸入商品資訊。";
+          return;
+        }
+
+        ocrRawText.textContent = rawText;
+        toggleOcrRawBtn.classList.remove("hidden");
+
+        const parsed = parseOcrText(rawText);
+        const filled = [];
+        const nameEl = document.getElementById("nameInput");
+        const priceEl = document.getElementById("priceInput");
+        const storeEl = document.getElementById("storeInput");
+
+        if (parsed.name) {
+          nameEl.value = parsed.name;
+          flashAutoFill(nameEl);
+          filled.push("商品名稱");
+        }
+        if (parsed.price) {
+          priceEl.value = parsed.price;
+          flashAutoFill(priceEl);
+          filled.push("價格");
+        }
+        if (parsed.store) {
+          storeEl.value = parsed.store;
+          flashAutoFill(storeEl);
+          filled.push("店家");
+        }
+
+        if (filled.length > 0) {
+          ocrStatusText.textContent = `✅ 已自動帶入：${filled.join("、")}（如有誤差可直接修改）`;
+        } else {
+          ocrStatusText.textContent = "已讀取照片文字，但未找到明確欄位，請參考原文手動輸入。";
+        }
+      } catch (err) {
+        ocrProgressBarWrap.classList.add("hidden");
+        ocrStatusText.textContent = "文字辨識失敗，請直接手動輸入商品資訊。";
+      }
+    }
+
+    function resetPhotoUI() {
+      currentPhotoDataUrl = "";
+      currentOcrImageUrl = "";
+      photoInput.value = "";
+      photoPreview.src = "";
+      photoPreviewWrap.classList.add("hidden");
+      photoEmptyState.classList.remove("hidden");
+      ocrStatusBox.classList.add("hidden");
+      ocrRawText.textContent = "";
+      ocrRawText.classList.add("hidden");
+      toggleOcrRawBtn.classList.add("hidden");
+    }
+
+    photoDropArea.addEventListener("click", (e) => {
+      if (e.target.id === "clearPhotoBtn" || e.target.id === "rescanBtn") return;
+      photoInput.click();
+    });
+
+    document.getElementById("retakeBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      photoInput.click();
+    });
+
+    document.getElementById("rescanBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      runOcrOnCurrentPhoto();
+    });
+
+    document.getElementById("clearPhotoBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      resetPhotoUI();
+    });
+
+    toggleOcrRawBtn.addEventListener("click", () => {
+      const hidden = ocrRawText.classList.toggle("hidden");
+      toggleOcrRawBtn.textContent = hidden ? "查看辨識原文" : "收合辨識原文";
+    });
+
+    photoInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        currentPhotoDataUrl = await compressImage(file, 480, 0.72);
+        currentOcrImageUrl = await compressImage(file, 1200, 0.85);
+        photoPreview.src = currentPhotoDataUrl;
+        photoEmptyState.classList.add("hidden");
+        photoPreviewWrap.classList.remove("hidden");
+        await runOcrOnCurrentPhoto();
+      } catch (err) {
+        showToast("圖片讀取失敗，請換一張試試");
+      }
+    });
+
+    document.getElementById("itemForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("nameInput").value.trim();
+      const priceVal = Number(document.getElementById("priceInput").value);
+      const store = document.getElementById("storeInput").value.trim();
+      const note = document.getElementById("noteInput").value.trim();
+
+      if (!name || isNaN(priceVal) || priceVal < 0) {
+        showToast("請輸入商品名稱與正確價格");
+        return;
+      }
+
+      const newItem = {
+        id: "item-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+        name,
+        price: priceVal,
+        store,
+        note,
+        photo: currentPhotoDataUrl,
+        createdAt: new Date().toISOString()
+      };
+
+      items.unshift(newItem);
+      if (saveItems()) {
+        document.getElementById("itemForm").reset();
+        resetPhotoUI();
+        renderList();
+        showToast("已儲存到本地端！");
+      } else {
+        items.shift();
+      }
+    });
+
+    const viewGroupedBtn = document.getElementById("viewGroupedBtn");
+    const viewTimelineBtn = document.getElementById("viewTimelineBtn");
+
+    function updateViewTabs() {
+      viewGroupedBtn.className = currentViewMode === "grouped" ? "tab-btn active" : "tab-btn";
+      viewTimelineBtn.className = currentViewMode === "timeline" ? "tab-btn active" : "tab-btn";
+    }
+
+    viewGroupedBtn.addEventListener("click", () => {
+      currentViewMode = "grouped";
+      updateViewTabs();
+      renderList();
+    });
+
+    viewTimelineBtn.addEventListener("click", () => {
+      currentViewMode = "timeline";
+      updateViewTabs();
+      renderList();
+    });
+
+    document.getElementById("searchInput").addEventListener("input", renderList);
+
+    const editModal = document.getElementById("editModal");
+    const deleteModal = document.getElementById("deleteModal");
+
+    document.getElementById("itemList").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const action = btn.getAttribute("data-action");
+
+      if (action === "toggleGroup") {
+        const key = btn.getAttribute("data-key");
+        if (expandedGroups.has(key)) expandedGroups.delete(key);
+        else expandedGroups.add(key);
+        renderList();
+        return;
+      }
+
+      if (action === "quickAdd") {
+        const productName = btn.getAttribute("data-name") || "";
+        document.getElementById("nameInput").value = productName;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        setTimeout(() => document.getElementById("priceInput").focus(), 300);
+        showToast(`已帶入「${productName}」，請輸入新價格或拍照`);
+        return;
+      }
+
+      const id = btn.getAttribute("data-id");
+      const target = items.find((x) => x.id === id);
+      if (!target) return;
+
+      if (action === "edit") {
+        document.getElementById("editId").value = target.id;
+        document.getElementById("editName").value = target.name;
+        document.getElementById("editPrice").value = target.price;
+        document.getElementById("editStore").value = target.store || "";
+        document.getElementById("editNote").value = target.note || "";
+        editModal.classList.remove("hidden");
+      } else if (action === "delete") {
+        pendingDeleteId = id;
+        document.getElementById("deleteDesc").textContent = `確定要刪除「${target.name}（NT$ ${target.price}）」嗎？`;
+        deleteModal.classList.remove("hidden");
+      }
+    });
+
+    function closeEditModal() {
+      editModal.classList.add("hidden");
+    }
+    document.getElementById("closeEditBtn").addEventListener("click", closeEditModal);
+    document.getElementById("cancelEditBtn").addEventListener("click", closeEditModal);
+
+    document.getElementById("editForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const id = document.getElementById("editId").value;
+      const target = items.find((x) => x.id === id);
+      if (!target) return;
+
+      const name = document.getElementById("editName").value.trim();
+      const price = Number(document.getElementById("editPrice").value);
+      if (!name || isNaN(price) || price < 0) {
+        showToast("請填寫正確的名稱與價格");
+        return;
+      }
+
+      target.name = name;
+      target.price = price;
+      target.store = document.getElementById("editStore").value.trim();
+      target.note = document.getElementById("editNote").value.trim();
+
+      if (saveItems()) {
+        closeEditModal();
+        renderList();
+        showToast("已更新商品資料");
+      }
+    });
+
+    document.getElementById("cancelDeleteBtn").addEventListener("click", () => {
+      pendingDeleteId = null;
+      deleteModal.classList.add("hidden");
+    });
+
+    document.getElementById("confirmDeleteBtn").addEventListener("click", () => {
+      if (!pendingDeleteId) return;
+      items = items.filter((x) => x.id !== pendingDeleteId);
+      pendingDeleteId = null;
+      saveItems();
+      deleteModal.classList.add("hidden");
+      renderList();
+      showToast("已刪除該筆資料");
+    });
+
+    const storageModal = document.getElementById("storageModal");
+
+    document.getElementById("openStorageModalBtn").addEventListener("click", () => {
+      storageModal.classList.remove("hidden");
+    });
+
+    document.getElementById("closeStorageModalBtn").addEventListener("click", () => {
+      storageModal.classList.add("hidden");
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", async () => {
+      const fullName = "price_snap_data.json";
+      const payload = {
+        app: "拍拍比價本",
+        exportedAt: new Date().toISOString(),
+        items
+      };
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json" });
+
+      try {
+        const file = new File([blob], fullName, { type: "application/json" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: fullName });
+          showToast("已開啟系統儲存選單");
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fullName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`已匯出 ${fullName}`);
+    });
+
+    const importJsonInput = document.getElementById("importJsonInput");
+    document.getElementById("importJsonBtn").addEventListener("click", () => {
+      importJsonInput.click();
+    });
+
+    importJsonInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const importedItems = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : null);
+        if (!importedItems) {
+          showToast("檔案格式不正確，請選擇本工具匯出的 .json 檔");
+          importJsonInput.value = "";
+          return;
+        }
+
+        const modeEl = document.querySelector('input[name="importMode"]:checked');
+        const mode = modeEl ? modeEl.value : "merge";
+
+        if (mode === "replace") {
+          items = importedItems;
+        } else {
+          const existingIds = new Set(items.map((x) => x.id));
+          const newOnes = importedItems.filter((x) => x && x.id && !existingIds.has(x.id));
+          items = [...newOnes, ...items];
+        }
+
+        saveItems();
+        renderList();
+        storageModal.classList.add("hidden");
+        showToast(`成功匯入 ${importedItems.length} 筆資料`);
+      } catch (err) {
+        showToast("讀取檔案失敗，請確認是有效的 JSON 備份檔");
+      } finally {
+        importJsonInput.value = "";
+      }
+    });
+
+    const installModal = document.getElementById("installModal");
+    const openInstallModalBtn = document.getElementById("openInstallModalBtn");
+    if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone) {
+      openInstallModalBtn.classList.add("hidden");
+    }
+    openInstallModalBtn.addEventListener("click", () => installModal.classList.remove("hidden"));
+    document.getElementById("closeInstallModalBtn").addEventListener("click", () => installModal.classList.add("hidden"));
+    document.getElementById("confirmInstallModalBtn").addEventListener("click", () => installModal.classList.add("hidden"));
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    loadItems();
+    renderList();
+  </script>
+</body>
+</html>
